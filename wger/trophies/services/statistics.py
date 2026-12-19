@@ -178,10 +178,12 @@ class UserStatisticsService:
         stats = cls.get_or_create_statistics(user)
 
         # Update total weight if a log was provided
-        if workout_log and workout_log.weight is not None:
+        # Same rule as the full recalculation (_calculate_total_weight): volume is
+        # weight * repetitions, a set without repetitions doesn't count. Otherwise
+        # the total depended on whether the last update was incremental or full.
+        if workout_log and workout_log.weight is not None and workout_log.repetitions is not None:
             weight_kg = cls._normalize_weight(workout_log.weight, workout_log.weight_unit_id)
-            reps = workout_log.repetitions or Decimal('1')
-            volume = weight_kg * reps
+            volume = weight_kg * workout_log.repetitions
             stats.total_weight_lifted += volume
 
         profile = user.userprofile
@@ -193,6 +195,12 @@ class UserStatisticsService:
             session_date = session.local_day_in(tz)
         elif workout_log and workout_log.session:
             session_date = workout_log.session.local_day_in(tz)
+
+        # A workout on a day before the last known one (e.g. yesterday's workout
+        # logged afterwards) can join or extend streaks in the past, which the
+        # incremental update below can't see: recalculate everything.
+        if session_date and stats.last_workout_date and session_date < stats.last_workout_date:
+            return cls.update_statistics(user)
 
         if session_date:
             # Check if this is a new workout day
