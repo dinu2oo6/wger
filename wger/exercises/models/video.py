@@ -209,6 +209,11 @@ class ExerciseVideo(AbstractLicenseModel, AbstractHistoryMixin, models.Model):
         """
         Save metadata about the video if ffmpeg is installed
         """
+        # The file size is known without ffmpeg, and for uploads held in memory
+        # (small files) the probe below doesn't run at all
+        if not self.pk and self.video:
+            self.size = self.video.size
+
         if ffmpeg and not self.pk and hasattr(self.video.file, 'temporary_file_path'):
             probe_result = ffmpeg.probe(self.video.file.temporary_file_path())
             self.size = probe_result['format']['size']

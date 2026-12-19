@@ -1,0 +1,39 @@
+# This file is part of wger Workout Manager.
+#
+# wger Workout Manager is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# wger Workout Manager is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+
+# Django
+from django.urls import reverse
+
+# wger
+from wger.core.tests.base_testcase import WgerTestCase
+
+
+class ExerciseCommentLanguageFilterTestCase(WgerTestCase):
+    """
+    A language filter that is not a number is a client error, not a server error
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.user_login('admin')
+        self.url = reverse('exercisecomment-list')
+
+    def test_invalid_language(self):
+        response = self.client.get(self.url, {'language': 'abc'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('language', response.json())
+
+    def test_valid_language(self):
+        response = self.client.get(self.url, {'language': 2})
+        self.assertEqual(response.status_code, 200)

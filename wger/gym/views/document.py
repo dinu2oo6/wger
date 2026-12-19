@@ -24,6 +24,7 @@ from django.contrib.auth.mixins import (
 )
 from django.contrib.auth.models import User
 from django.http.response import HttpResponseForbidden
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.translation import (
     gettext as _,
@@ -71,7 +72,7 @@ class ListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
         if not request.user.is_authenticated:
             return HttpResponseForbidden()
 
-        user = User.objects.get(pk=self.kwargs['user_pk'])
+        user = get_object_or_404(User, pk=self.kwargs['user_pk'])
         self.member = user
         if not is_same_gym(user, request.user):
             return HttpResponseForbidden()
@@ -110,7 +111,7 @@ class AddView(WgerFormMixin, LoginRequiredMixin, PermissionRequiredMixin, Create
         if not request.user.is_authenticated:
             return HttpResponseForbidden()
 
-        user = User.objects.get(pk=self.kwargs['user_pk'])
+        user = get_object_or_404(User, pk=self.kwargs['user_pk'])
         self.member = user
         if not is_same_gym(user, request.user):
             return HttpResponseForbidden()
@@ -163,6 +164,14 @@ class UpdateView(WgerFormMixin, LoginRequiredMixin, PermissionRequiredMixin, Upd
         if not is_same_gym(note.member, request.user):
             return HttpResponseForbidden()
         return super(UpdateView, self).dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        """
+        Keep the original name in sync when the file is replaced
+        """
+        if 'document' in form.changed_data and form.cleaned_data['document']:
+            form.instance.original_name = form.cleaned_data['document'].name
+        return super(UpdateView, self).form_valid(form)
 
     def get_context_data(self, **kwargs):
         """

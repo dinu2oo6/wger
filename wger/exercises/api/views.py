@@ -31,6 +31,7 @@ from easy_thumbnails.alias import aliases
 from easy_thumbnails.files import get_thumbnailer
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import CreateAPIView
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -490,6 +491,8 @@ class ExerciseCommentViewSet(ModelViewSet):
         qs = ExerciseComment.objects.all()
         language = self.request.query_params.get('language')
         if language:
+            if not language.isdigit():
+                raise ValidationError({'language': ['A valid integer is required.']})
             translations = Translation.objects.filter(language=language)
             qs = ExerciseComment.objects.filter(translation__in=translations)
         return qs
