@@ -57,10 +57,11 @@ def create_user_cache(sender, instance, created, **kwargs):
 @receiver(pre_save, sender=UserProfile)
 def set_user_age(sender, instance, **kwargs):
     """
-    Inputting or changing a user's birthdate will auto-update the
-    user's age as well if user's age has not been set
+    Whenever a birthdate is set, the user's age is derived from it, so the two
+    can't drift apart (e.g. the age entered once and never updated, or kept
+    after the birthdate was corrected)
     """
-    if instance.age is None and instance.birthdate is not None:
+    if instance.birthdate is not None:
         today = datetime.date.today()
         birthday = instance.birthdate
         instance.age = (

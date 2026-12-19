@@ -85,7 +85,9 @@ class NutritionalValues:
 
     @property
     def energy_kilojoule(self):
-        return self.energy * KJ_PER_KCAL
+        # energy can be a Decimal (computed from ingredients), which can't be
+        # multiplied with a float directly
+        return float(self.energy) * KJ_PER_KCAL
 
     def __add__(self, other: 'NutritionalValues'):
         """

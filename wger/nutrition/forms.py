@@ -41,6 +41,7 @@ from crispy_forms.layout import (
 
 # wger
 from wger.core.models import UserProfile
+from wger.core.models.profile import validate_daily_hours
 from wger.measurements.limits import limits_for
 from wger.measurements.models.category import MetricType
 from wger.nutrition.models import (
@@ -186,6 +187,23 @@ class PhysicalActivitiesForm(forms.ModelForm):
             ),
         )
         self.helper.form_tag = False
+
+    def clean(self):
+        """
+        The activity factor is averaged over a whole day, so the hours must fill it
+        """
+        cleaned_data = super().clean()
+        hours = (
+            cleaned_data.get('sleep_hours'),
+            cleaned_data.get('work_hours'),
+            cleaned_data.get('freetime_hours'),
+        )
+
+        # Totals above 24 are rejected by the model's clean(), only check the rest here
+        if None not in hours and sum(hours) <= 24:
+            validate_daily_hours(*hours, exact=True)
+
+        return cleaned_data
 
 
 class DailyCaloriesForm(forms.ModelForm):

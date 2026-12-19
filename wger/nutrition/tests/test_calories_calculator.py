@@ -59,16 +59,16 @@ class CaloriesCalculatorTestCase(WgerTestCase):
                 'work_intensity': 1,
                 'sport_hours': 6,
                 'sport_intensity': 3,
-                'freetime_hours': 8,
+                'freetime_hours': 9,
                 'freetime_intensity': 1,
             },
         )
         self.assertEqual(response.status_code, 200)
         result = json.loads(response.content.decode('utf8'))
         self.assertEqual(
-            decimal.Decimal(result['factor']), decimal.Decimal(1.57).quantize(TWOPLACES)
+            decimal.Decimal(result['factor']), decimal.Decimal(1.62).quantize(TWOPLACES)
         )
-        self.assertEqual(decimal.Decimal(result['activities']), decimal.Decimal(2920))
+        self.assertEqual(decimal.Decimal(result['activities']), decimal.Decimal(3013))
 
     def test_bmr(self):
         """

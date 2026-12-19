@@ -1,5 +1,9 @@
 # This file is part of wger Workout Manager.
 #
+# Standard Library
+from decimal import Decimal
+
+# Django
 # wger Workout Manager is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
@@ -11,8 +15,6 @@
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU Affero General Public License
-
-# Django
 from django.test import SimpleTestCase
 
 # wger
@@ -89,3 +91,10 @@ class NutritionalValuesTestCase(SimpleTestCase):
                 sodium=40,
             ),
         )
+
+    def test_kj_property_with_decimal_energy(self):
+        """
+        Energy computed from ingredients is a Decimal, this must not raise a TypeError
+        """
+        values = NutritionalValues(energy=Decimal('250.5'))
+        self.assertAlmostEqual(values.energy_kilojoule, 1048.092, places=3)

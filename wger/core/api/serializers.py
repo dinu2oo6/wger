@@ -16,6 +16,9 @@
 # Standard Library
 import logging
 
+# Django
+from django.core.exceptions import ValidationError as DjangoValidationError
+
 # Third Party
 from lingua import LanguageDetectorBuilder
 from rest_framework import serializers
@@ -28,6 +31,7 @@ from wger.core.models import (
     UserProfile,
     WeightUnit,
 )
+from wger.core.models.profile import validate_daily_hours
 
 
 logger = logging.getLogger(__name__)
@@ -79,6 +83,29 @@ class UserprofileSerializer(serializers.ModelSerializer):
             'num_days_weight_reminder',
             'time_zone',
         )
+
+    def validate(self, attrs):
+        """
+        The model's clean() is not called by DRF, so check the daily hours here
+
+        Values that are not part of a partial update are taken from the profile
+        """
+        if any(k in attrs for k in ('sleep_hours', 'work_hours', 'freetime_hours')):
+            current = self.instance
+
+            def hours(name):
+                if name in attrs:
+                    return attrs[name]
+                return getattr(current, name, None)
+
+            try:
+                validate_daily_hours(
+                    hours('sleep_hours'), hours('work_hours'), hours('freetime_hours')
+                )
+            except DjangoValidationError as e:
+                raise serializers.ValidationError(e.messages)
+
+        return super().validate(attrs)
 
 
 class LanguageSerializer(serializers.ModelSerializer):

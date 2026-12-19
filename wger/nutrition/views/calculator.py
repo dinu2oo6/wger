@@ -74,8 +74,11 @@ def calculate_bmr(request):
     if form.is_valid():
         form.save()
 
-        # Create a new weight entry as needed
-        request.user.userprofile.user_bodyweight(form.cleaned_data['weight'])
+        # Create a new weight entry only if the weight changed, otherwise every
+        # calculation would add a duplicate entry to the weight history
+        profile = request.user.userprofile
+        if form.cleaned_data['weight'] != profile.weight:
+            profile.user_bodyweight(form.cleaned_data['weight'])
 
         bmr = request.user.userprofile.calculate_basal_metabolic_rate()
         result = {'bmr': '{0:.0f}'.format(bmr)}

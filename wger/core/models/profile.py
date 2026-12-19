@@ -61,13 +61,40 @@ def birthdate_validator(birthdate):
     Checks to see if entered birthdate (datetime.date object) is
     between 10 and 100 years of age.
     """
-    max_year = birthdate.replace(year=(birthdate.year + 100))
-    min_year = birthdate.replace(year=(birthdate.year + 10))
+    # Compare (month, day) tuples instead of using date.replace(year=...), which
+    # raises a ValueError for 29 February when the target year is not a leap year
     today = datetime.date.today()
-    if today > max_year or today < min_year:
+    age = (
+        today.year - birthdate.year - ((today.month, today.day) < (birthdate.month, birthdate.day))
+    )
+    if age < 10 or age > 100:
         raise ValidationError(
             _('%(birthdate)s is not a valid birthdate'),
             params={'birthdate': birthdate},
+        )
+
+
+def validate_daily_hours(sleep_hours, work_hours, freetime_hours, exact: bool = False) -> None:
+    """
+    Checks that sleep, work and free time fit into a day
+
+    Used by the model's clean() (web forms) and by the API serializer, since
+    DRF does not call clean(). The check is skipped while any of the values is
+    missing, e.g. during a partial update of an unrelated field.
+
+    :param exact: also require that the hours fill the whole day. This is needed
+                  for the activity calculation, which averages over 24 hours,
+                  but not for every form that saves a profile, as profiles
+                  created before this check can have a few hours unaccounted for.
+    """
+    if sleep_hours is None or work_hours is None or freetime_hours is None:
+        return
+
+    total = sleep_hours + work_hours + freetime_hours
+    if total > 24 or (exact and total != 24):
+        raise ValidationError(
+            _('The sum of sleep, work and free time has to be 24 hours (currently %(total)s)'),
+            params={'total': total},
         )
 
 
@@ -303,7 +330,7 @@ class UserProfile(models.Model):
     freetime_hours = IntegerField(
         verbose_name=_('Free time'),
         help_text=_('Average hours per day'),
-        default=8,
+        default=9,
         blank=False,
         null=True,
         validators=[MinValueValidator(1), MaxValueValidator(15)],
@@ -464,10 +491,7 @@ class UserProfile(models.Model):
         """
         Make sure the total amount of hours is 24
         """
-        if (self.sleep_hours and self.freetime_hours and self.work_hours) and (
-            self.sleep_hours + self.freetime_hours + self.work_hours
-        ) > 24:
-            raise ValidationError(_('The sum of all hours has to be 24'))
+        validate_daily_hours(self.sleep_hours, self.work_hours, self.freetime_hours)
 
     def __str__(self):
         """
