@@ -80,64 +80,153 @@ function wgerInitIngredientDetail(url) {
  * Calories calculator
  */
 function wgerInitCaloriesCalculator() {
+  const messages = document.getElementById('calculator-messages');
+  const baseCaloriesElement = document.getElementById('id_base_calories');
+
+  /*
+   * Shows a message above the calculator. The texts are set with textContent, so
+   * nothing coming from the server is interpreted as HTML
+   */
+  function showMessage(type, title, lines) {
+    messages.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'alert alert-' + type;
+    box.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+
+    const heading = document.createElement('div');
+    heading.className = 'fw-bold';
+    heading.textContent = title;
+    box.appendChild(heading);
+
+    lines.forEach(function (line) {
+      const item = document.createElement('div');
+      item.textContent = line;
+      box.appendChild(item);
+    });
+
+    messages.appendChild(box);
+    messages.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  }
+
+  function clearMessage() {
+    messages.replaceChildren();
+  }
+
+  // {"Field label": ["message", ...]} -> ["Field label: message", ...]
+  function errorLines(errors) {
+    return Object.entries(errors || {}).flatMap(function ([label, texts]) {
+      return texts.map((text) => (label ? label + ': ' + text : text));
+    });
+  }
+
+  // The base calories shown on the page, or null if they haven't been calculated
+  function baseCalories() {
+    const value = parseInt(baseCaloriesElement.textContent, 10);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
+  function postForm(form) {
+    return fetch(form.getAttribute('action'), {
+      method: 'POST',
+      body: new URLSearchParams(new FormData(form))
+    }).then((response) => response.json());
+  }
+
   document.getElementById('form-transfer-calories').addEventListener('click', function (e) {
     e.preventDefault();
-    let baseCalories = Number(document.getElementById('id_base_calories').textContent);
-    document.getElementById('id_calories').value = baseCalories;
+    const base = baseCalories();
+    if (base === null) {
+      showMessage('warning', messages.dataset.needBase, []);
+      return;
+    }
+    clearMessage();
+    document.getElementById('id_calories').value = base;
   });
 
   document.getElementById('add-calories-total').addEventListener('click', function (e) {
     e.preventDefault();
-    let baseCalories = Number(document.getElementById('id_base_calories').textContent);
-    let additionalCalories = Number(document.getElementById('id_additional_calories').value);
-    document.getElementById('id_calories').value = baseCalories + additionalCalories;
+    const base = baseCalories();
+    if (base === null) {
+      showMessage('warning', messages.dataset.needBase, []);
+      return;
+    }
+    clearMessage();
+    const additionalCalories = Number(document.getElementById('id_additional_calories').value);
+    document.getElementById('id_calories').value = base + additionalCalories;
   });
 
   document.getElementById('form-update-calories').addEventListener('click', function (e) {
     e.preventDefault();
 
     // The userprofile endpoint always operates on the current user's profile
-    // and updates are done with a POST request, no ID needed
+    // and, like the rest of the API, only accepts JSON
     fetch('/api/v2/userprofile/', {
-      method: 'POST',
+      method: 'PATCH',
       headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Type': 'application/json',
         'X-CSRFToken': wgerGetCsrfToken()
       },
-      body: new URLSearchParams({calories: document.getElementById('id_calories').value})
-    });
+      body: JSON.stringify({calories: document.getElementById('id_calories').value})
+    })
+      .then(function (response) {
+        if (response.ok) {
+          showMessage('success', messages.dataset.saved, []);
+          return;
+        }
+        return response.json().then(function (errors) {
+          const lines = errorLines({
+            [messages.dataset.caloriesLabel]: [].concat(errors.calories || errors.detail || [])
+          });
+          showMessage('danger', messages.dataset.saveFailed, lines);
+        });
+      })
+      .catch(() => showMessage('danger', messages.dataset.requestFailed, []));
   });
 
-  document.querySelectorAll('.calories-autoform').forEach(function (form) {
-    form.addEventListener('click', function (e) {
-      e.preventDefault();
+  /*
+   * Calculates the BMR, the activity factor and then the base calories. This only
+   * runs when a form is submitted (button or Enter key) and not on every click
+   * into a field, and stops at the first form that has errors.
+   */
+  function calculate(e) {
+    e.preventDefault();
+    clearMessage();
 
-      // BMR
-      let bmrForm = document.getElementById('bmr-form');
-      fetch(bmrForm.getAttribute('action'), {
-        method: 'POST',
-        body: new URLSearchParams(new FormData(bmrForm))
-      })
-        .then((response) => response.json())
-        .then(function (data) {
-          document.getElementById('bmr-result-container').style.display = '';
-          document.getElementById('bmr-result-value').innerHTML = data.bmr;
+    const bmrForm = document.getElementById('bmr-form');
+    const activitiesForm = document.getElementById('activities-form');
+    const resultContainers = ['bmr-result-container', 'activities-result-container'];
 
-          // Activities
-          let activitiesForm = document.getElementById('activities-form');
-          fetch(activitiesForm.getAttribute('action'), {
-            method: 'POST',
-            body: new URLSearchParams(new FormData(activitiesForm))
-          })
-            .then((response) => response.json())
-            .then(function (activitiesData) {
-              document.getElementById('activities-result-container').style.display = '';
-              document.getElementById('activities-result-value').innerHTML = activitiesData.factor;
+    function fail(title, errors) {
+      resultContainers.forEach((id) => (document.getElementById(id).style.display = 'none'));
+      baseCaloriesElement.textContent = '';
+      showMessage('danger', title, errorLines(errors));
+    }
 
-              // Total calories
-              document.getElementById('id_base_calories').innerHTML = activitiesData.activities;
-            });
+    postForm(bmrForm)
+      .then(function (data) {
+        if (data.errors) {
+          fail(messages.dataset.bmrFailed, data.errors);
+          return;
+        }
+
+        document.getElementById('bmr-result-container').style.display = '';
+        document.getElementById('bmr-result-value').textContent = data.bmr;
+
+        return postForm(activitiesForm).then(function (activitiesData) {
+          if (activitiesData.errors) {
+            fail(messages.dataset.activitiesFailed, activitiesData.errors);
+            return;
+          }
+
+          document.getElementById('activities-result-container').style.display = '';
+          document.getElementById('activities-result-value').textContent = activitiesData.factor;
+          baseCaloriesElement.textContent = activitiesData.activities;
         });
-    });
+      })
+      .catch(() => showMessage('danger', messages.dataset.requestFailed, []));
+  }
+
+  ['bmr-form', 'activities-form', 'base-calories-form'].forEach(function (id) {
+    document.getElementById(id).addEventListener('submit', calculate);
   });
 }

@@ -22,6 +22,16 @@ document.addEventListener('DOMContentLoaded', function() {
 -->
 {% block content %}
 
+<div id="calculator-messages"
+     aria-live="polite"
+     data-need-base="{% translate 'Calculate your basic caloric intake first, using the button above.' %}"
+     data-saved="{% translate 'Total daily calories saved to your profile.' %}"
+     data-save-failed="{% translate 'The total daily calories could not be saved:' %}"
+     data-calories-label="{% translate 'Total daily calories' %}"
+     data-bmr-failed="{% translate 'Please correct the following to calculate your basal metabolic rate:' %}"
+     data-activities-failed="{% translate 'Please correct the following to calculate your physical activity factor:' %}"
+     data-request-failed="{% translate 'The server could not be reached, please try again.' %}"></div>
+
 <h3>1 - {%trans "Basal metabolic rate" %}</h3>
 <p>{% blocktranslate %}The basal metabolic rate is the amount of energy expended daily
 at rest. This is the minimum energy needed for the body to function, without any

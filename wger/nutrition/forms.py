@@ -132,10 +132,18 @@ class BmrForm(forms.ModelForm):
 
         # The weight is written back as a measurement, so it is bounded like
         # one. Unbounded, the prefilled 0 of a user without entries was stored
-        limits = limits_for(MetricType.BODY_WEIGHT, self.instance.weight_unit)
+        unit = self.instance.weight_unit
+        limits = limits_for(MetricType.BODY_WEIGHT, unit)
+        self.fields['weight'].label = _('Weight (%(unit)s)') % {'unit': unit}
         self.fields['weight'].validators += [
-            MinValueValidator(limits.min),
-            MaxValueValidator(limits.max),
+            MinValueValidator(
+                limits.min,
+                message=_('The weight must be at least %(limit_value)s') + f' {unit}',
+            ),
+            MaxValueValidator(
+                limits.max,
+                message=_('The weight can be at most %(limit_value)s') + f' {unit}',
+            ),
         ]
 
         self.helper = FormHelper()

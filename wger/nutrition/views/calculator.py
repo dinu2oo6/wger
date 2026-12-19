@@ -48,7 +48,8 @@ def view(request):
         'age': request.user.userprofile.age,
         'height': request.user.userprofile.height,
         'gender': request.user.userprofile.gender,
-        'weight': request.user.userprofile.weight,
+        # No weight entry yet: leave the field empty instead of prefilling a 0
+        'weight': request.user.userprofile.weight or None,
     }
 
     context = {
@@ -58,6 +59,19 @@ def view(request):
     }
 
     return render(request, 'rate/form.html', context)
+
+
+def _form_errors(form) -> dict[str, list[str]]:
+    """
+    The errors of a form as {field label: [messages]}, for display in the page
+
+    Errors that don't belong to a field are listed under an empty label
+    """
+    errors = {}
+    for field, messages in form.errors.items():
+        label = '' if field == '__all__' else str(form.fields[field].label or field)
+        errors[label] = [str(message) for message in messages]
+    return errors
 
 
 @login_required
@@ -86,9 +100,8 @@ def calculate_bmr(request):
     else:
         logger.debug(form.errors)
         data['bmr'] = str(form.errors)
+        data['errors'] = _form_errors(form)
         data = json.dumps(data)
-        # print(form.errors)
-        # print(form.is_valid())
 
     # Return the results to the client
     return HttpResponse(data, 'application/json')
@@ -115,6 +128,7 @@ def calculate_activities(request):
     else:
         logger.debug(form.errors)
         data['activities'] = str(form.errors)
+        data['errors'] = _form_errors(form)
         data = json.dumps(data)
 
     # Return the results to the client
